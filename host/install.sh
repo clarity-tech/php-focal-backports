@@ -14,6 +14,12 @@
 # are not touched: they depend on the PHP API version, which a patch update within a branch keeps.
 set -uo pipefail
 export DEBIAN_FRONTEND=noninteractive UCF_FORCE_CONFFOLD=1
+# No needrestart from apt's hook (Ubuntu 22.04 and later run it after every install). It may restart
+# supervisor.service, whose stop timeout can orphan a queue worker (Laravel Horizon, say) still
+# finishing a job while a second one starts. dpkg restarts php<branch>-fpm anyway; restart queue
+# workers yourself afterwards (`artisan horizon:terminate` waits for running jobs). The list of
+# long-running PHP processes still on the old binary, printed at the end, names them.
+export NEEDRESTART_SUSPEND=1
 MODE=${1:-}; URL=${2:-}; WANT_SHA=${3:-}
 case "$MODE" in simulate|apply) ;; *) echo "usage: $0 simulate|apply <bundle URL> <bundle sha256>"; exit 1;; esac
 [ -n "$URL" ] && [ -n "$WANT_SHA" ] || { echo "usage: $0 simulate|apply <bundle URL> <bundle sha256>"; exit 1; }
@@ -75,12 +81,15 @@ broken=$(dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' 'php*' 'libapache2-
 pk=$(dpkg-query -W -f='${db:Status-Abbrev} ${Package} ${source:Package}\n' 'php*' 'libapache2-mod-php*' 'libphp*' 2>/dev/null | awk -v src="$PHP" '$1 ~ /^i/ && $3==src {print $2}')
 [ -n "$pk" ] || { echo "!! no $PHP packages installed here"; exit 2; }
 echo "   apt-get check before: $(apt-get check >/dev/null 2>&1 && echo OK || echo BROKEN)"
-# <branch>-dev is REMOVED, not upgraded. A host may carry one force-installed from another
-# distribution (Debian 11's, say, to compile a PECL extension) whose dependencies apt cannot meet,
-# which leaves apt refusing every transaction. It has no runtime role. Reinstall it from this
-# bundle (with libpcre2-dev) if a PECL build is needed again.
+# <branch>-dev (build headers) is upgraded with the rest: the bundle carries it, and a host that
+# builds PECL extensions, or runs `apt install <branch>-dev` again, needs it at the same version as
+# <branch>-common, which no other repository's -dev is. One exception is REMOVED instead: a Debian
+# build (a version naming debian<N> or ~deb<N>u), force-installed from another distribution to
+# compile a PECL extension, whose dependencies apt cannot meet; it leaves apt refusing every
+# transaction. It has no runtime role. Reinstall it from this bundle (with libpcre2-dev) if a PECL
+# build is needed again.
 rmdev=""
-if echo "$pk" | grep -qx "$PHP-dev"; then
+if echo "$pk" | grep -qx "$PHP-dev" && dpkg-query -W -f='${Version}' "$PHP-dev" | grep -qE 'debian[0-9]+|~deb[0-9]+u'; then
   pk=$(echo "$pk" | grep -vx "$PHP-dev"); rmdev="$PHP-dev-"
   echo "   $PHP-dev $(dpkg-query -W -f='${Version}' "$PHP-dev") will be removed (build headers only)"
 fi

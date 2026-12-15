@@ -17,8 +17,11 @@ case " $TARGET_BRANCHES " in
   *) die "TARGET=$TARGET builds PHP $TARGET_BRANCHES, not $PHP_BRANCH (targets/$TARGET.env)" ;;
 esac
 
-# 8.1.34-9+ubuntu22.04.1+deb.sury.org+1 -> 8.1.34-9 (1:7.4.33-31+... -> 1:7.4.33-31)
-upstream_of() { echo "${1%%+ubuntu*}"; }
+# 8.1.34-9+ubuntu22.04.1+deb.sury.org+1 (the Launchpad PPA) -> 8.1.34-9 (1:7.4.33-31+... -> 1:7.4.33-31)
+# 8.1.34-19+debsuryorg22.04.1+1         (packages.sury.org)  -> 8.1.34-19
+upstream_of() { local v=${1%%+ubuntu*}; echo "${v%%+debsuryorg*}"; }
+# True for a version only packages.sury.org publishes: the PPA froze on 2026-11-20.
+from_sury() { case "$1" in *+debsuryorg*) return 0 ;; *) return 1 ;; esac; }
 # -> 8.1.34-9+ubuntu20.04.1~backport1 (see LOCAL_TAG in config.env for why `~`). Keeps any epoch,
 # so version comparisons stay right.
 target_version_of() { echo "$(upstream_of "$1")+ubuntu${TARGET_VERSION}.1~${LOCAL_TAG}"; }

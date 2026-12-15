@@ -80,8 +80,9 @@ each_lib | while read -r name version _; do
 done
 
 # 2. php-defaults, then PHP: PHP build-depends on php-common, includes its
-# /usr/lib/php/php-common.mk, and its packages need php-common >= 1:81~ (8.4 and later: >= 2:95~),
-# which focal's own 1:75 does not satisfy and resolute's own 2:99ubuntu1 Breaks (see config.env).
+# /usr/lib/php/php-common.mk, and its packages need php-common >= 2:103~ (the PPA's last uploads:
+# >= 1:81~, 8.4 and later >= 2:95~), which focal's own 1:75 does not satisfy and resolute's own
+# 2:99ubuntu1 Breaks (see config.env).
 for name in php-defaults $(each_source | awk '$1 != "php-defaults" {print $1}'); do
   version=$(each_source | awk -v n="$name" '$1 == n {print $2}')
   [ -n "$version" ] || continue

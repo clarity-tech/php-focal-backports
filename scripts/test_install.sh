@@ -18,8 +18,16 @@ apt-get update -qq
 apt-get install -y -qq --no-install-recommends ca-certificates curl >/dev/null
 # The host: the target's test package set, from the bundle itself (nothing else carries it now).
 tmp=$(mktemp -d); tar -xf "$tar" -C "$tmp"
-debs=""; for p in $TEST_PACKAGES $(for e in $PHP_EXTENSIONS; do printf '%s-%s ' "$PHP_SOURCE" "$e"; done); do
+# Plus <branch>-dev, which install.sh must upgrade with the rest, not remove.
+debs=""; for p in $TEST_PACKAGES "$PHP_SOURCE-dev" $(for e in $PHP_EXTENSIONS; do printf '%s-%s ' "$PHP_SOURCE" "$e"; done); do
   f=$(ls "$tmp/${p}_"*.deb 2>/dev/null | head -1); [ -n "$f" ] || die "$p is not in the bundle"; debs="$debs $f"
+done
+# <branch>-dev needs libpcre2-dev. A host that has -dev has the libpcre2-dev that matches its
+# libpcre2-8-0 (on focal, the PPA's 10.42). A clean focal has only its own, 10.34, which requires
+# libpcre2-8-0 10.34 exactly and so conflicts with the bundle's 10.42: take the bundle's, as such a
+# host would have. The resolute bundles carry none; the series' own is new enough there.
+for p in libpcre2-dev libpcre2-16-0 libpcre2-32-0 libpcre2-posix3; do
+  f=$(ls "$tmp/${p}_"*.deb 2>/dev/null | head -1 || true); [ -z "$f" ] || debs="$debs $f"
 done
 apt-get install -y -qq --no-install-recommends $debs > /tmp/install.log 2>&1 || { tail -20 /tmp/install.log; die "install failed"; }
 log "host: $(echo $debs | wc -w | tr -d ' ') packages from the bundle installed"
@@ -35,6 +43,11 @@ if bash "$ROOT/host/install.sh" simulate "file://$tar" "$sha" 2>&1 | tee /tmp/si
   grep -q '^== simulate only, nothing installed' /tmp/simulate.log && grep -qF "== $PHP_SOURCE-common " /tmp/simulate.log \
     && echo "   PASS install.sh simulate found $PHP_SOURCE and passed its guards" \
     || { echo "   FAIL install.sh simulate did not report $PHP_SOURCE"; fail=1; }
+  if grep -q "$PHP_SOURCE-dev .* will be removed" /tmp/simulate.log; then
+    echo "   FAIL install.sh would remove this bundle's own $PHP_SOURCE-dev"; fail=1
+  else
+    echo "   PASS install.sh keeps $PHP_SOURCE-dev (upgraded with the rest)"
+  fi
 else
   echo "   FAIL install.sh simulate refused the bundle"; fail=1
 fi
