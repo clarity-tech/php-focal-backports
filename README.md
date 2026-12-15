@@ -17,15 +17,18 @@ Among them:
 - CVE-2026-129538: a PHP-CGI out-of-bounds read and write.
 
 The PPA released the upstream versions as 8.2.36-1, 8.3.37-1, 8.4.28-1 and 8.5.13-1. It backported
-the 8.2.36 fixes to the end-of-life branches as 1:7.4.33-36, 1:8.0.30-30 and 8.1.34-13. The uploads
-these bundles rebuild (`-2`, `-37`, `-31`, `-14`) add nothing else: they only move the upstream test
-suite to autopkgtest. Each changelog lists its CVEs.
+the 8.2.36 fixes to the end-of-life branches as 1:7.4.33-36, 1:8.0.30-30 and 8.1.34-13. Each
+changelog lists its CVEs. These bundles rebuild packages.sury.org's builds of 2026-12-13 (`-42`,
+`-36`, `-19`, `-5`), which name no new CVE: a SOAP DTD node fix, an opcache range-inference hang fix
+(GH-19679), packaging and OpenSSL 4.0 build fixes, and for 7.4 and 8.0 follow-up fixes for two
+earlier backports (GHSA-m8rr-4c36-8gq4, GHSA-hrwm-9436-5mv3). They also drop the PPA's backport of
+CVE-2024-11235 to 7.4, 8.0 and 8.1, which upstream's advisory says those branches never needed.
 
 These were the PPA's last uploads. On 2026-11-20 it was relabelled "PPA for PHP (deprecated)" and
 froze. sury now publishes the same signed sources at packages.sury.org, whose later builds
 (`8.2.36-3`, ...) add packaging cleanup and a SOAP DTD fix, and no CVE fix. `scripts/fetch.sh`
-still reads Launchpad, which keeps serving the frozen PPA's files, so the next fix will need fetch
-to read packages.sury.org.
+reads both: a `+debsuryorg` pin from packages.sury.org, checked against its signed index, and any
+other from Launchpad, which keeps serving the frozen PPA's files.
 
 The release before, on 2026-10-21, fixed **CVE-2026-109618 and CVE-2026-109619** ("PHP2Shell") in
 8.5.12, 8.4.27, 8.3.36 and 8.2.35. PHP 7.4, 8.0 and 8.1 are past their upstream end of life.
@@ -71,19 +74,17 @@ Two variables select a build:
 - `TARGET` selects one of `targets/*.env`, which set the series, the libraries to rebuild first and
   the packages `scripts/test.sh` installs. It defaults to `focal`.
 
-| `PHP_BRANCH` | Fixed upload (jammy, `+ubuntu22.04.1+deb.sury.org+1`) | The fix | Targets |
-|---|---|---|---|
-| `PHP_BRANCH` | Fixed upload (jammy, `+ubuntu22.04.1+deb.sury.org+1`) | The 2026-11-19 fixes | Fix floor | Targets |
+| `PHP_BRANCH` | Build rebuilt (packages.sury.org jammy, `+debsuryorg22.04.1+1`) | The 2026-11-19 fixes | Fix floor | Targets |
 |---|---|---|---|---|
-| 7.4 | 1:7.4.33-37 | the PPA's backport of 8.2.36 | 1:7.4.33-36 | focal |
-| 8.0 | 1:8.0.30-31 | the PPA's backport of 8.2.36 | 1:8.0.30-30 | focal |
-| 8.1 | 8.1.34-14 | the PPA's backport of 8.2.36 | 8.1.34-13 | focal, resolute |
-| 8.2 | 8.2.36-2 | upstream 8.2.36 | 8.2.36-1 | focal, resolute (arm64) |
-| 8.3 | 8.3.37-2 | upstream 8.3.37 | 8.3.37-1 | focal, resolute (arm64) |
-| 8.4 | 8.4.28-2 | upstream 8.4.28 | 8.4.28-1 | focal |
-| 8.5 | 8.5.13-2 | upstream 8.5.13 | 8.5.13-1 | focal, **trial only** |
+| 7.4 | 1:7.4.33-42 | the PPA's backport of 8.2.36 | 1:7.4.33-36 | focal |
+| 8.0 | 1:8.0.30-36 | the PPA's backport of 8.2.36 | 1:8.0.30-30 | focal |
+| 8.1 | 8.1.34-19 | the PPA's backport of 8.2.36 | 8.1.34-13 | focal, resolute |
+| 8.2 | 8.2.36-5 | upstream 8.2.36 | 8.2.36-1 | focal, resolute (arm64) |
+| 8.3 | 8.3.37-5 | upstream 8.3.37 | 8.3.37-1 | focal, resolute (arm64) |
+| 8.4 | 8.4.28-5 | upstream 8.4.28 | 8.4.28-1 | focal |
+| 8.5 | 8.5.13-5 | upstream 8.5.13 | 8.5.13-1 | focal, **trial only** |
 
-Every upload also keeps the PHP2Shell fix of 2026-10-21 (CVE-2026-109618, CVE-2026-109619). For 7.4,
+Every build also keeps the PHP2Shell fix of 2026-10-21 (CVE-2026-109618, CVE-2026-109619). For 7.4,
 8.0 and 8.1 that is the PPA's patch "Avoid state corruption via bailout"; for 8.2 and later it is the
 upstream release.
 
@@ -105,14 +106,16 @@ go in `TARGET_BRANCHES` in `targets/resolute.env` and the CI matrix.
 
 `config.env` and the two files it sources pin everything. Each build rebuilds two sources:
 
-| Source | Version taken from the PPA (jammy) | Built as (focal / resolute) | Why |
+| Source | Version taken (jammy) | Built as (focal / resolute) | Why |
 |---|---|---|---|
-| php&lt;branch&gt; | see the table above | e.g. 8.1.34-14+ubuntu20.04.1~&lt;LOCAL_TAG&gt; / 8.1.34-14+ubuntu26.04.1~&lt;LOCAL_TAG&gt; | carries the fixes |
-| php-defaults | 101~+ubuntu22.04.1+deb.sury.org+1 | 2:101~+ubuntu20.04.1~&lt;LOCAL_TAG&gt; / 2:101~+ubuntu26.04.1~&lt;LOCAL_TAG&gt; | provides `php-common`, which every branch needs at a version focal and resolute do not have |
+| php&lt;branch&gt; | see the table above | e.g. 8.1.34-19+ubuntu20.04.1~&lt;LOCAL_TAG&gt; / 8.1.34-19+ubuntu26.04.1~&lt;LOCAL_TAG&gt; | carries the fixes |
+| php-defaults | 108~exp1+debsuryorg22.04.1+1 | 2:108~exp1+ubuntu20.04.1~&lt;LOCAL_TAG&gt; / 2:108~exp1+ubuntu26.04.1~&lt;LOCAL_TAG&gt; | provides `php-common`, which every branch needs at a version focal and resolute do not have |
 
 php-defaults is needed on both targets:
-- `php7.4-common` to `php8.3-common` need `php-common` >= 1:81~, and 8.4 and 8.5 need >= 2:95~.
-  Focal's own is 1:75.
+- Every branch's current packages need `php-common` >= 2:103~ (the PPA's last uploads needed
+  >= 1:81~, and 8.4 and 8.5 >= 2:95~). Focal's own is 1:75. The frozen PPA's php-defaults stops at
+  101; 108~exp1 is the only one packages.sury.org serves. It makes PHP 8.6 the default, which
+  changes only the metapackages (`php`, `php-fpm`, ...), which `host/install.sh` never installs.
 - Resolute's own, 2:99ubuntu1, is new enough but declares `Breaks: php8.1-common`, so the two cannot
   be installed together.
 
@@ -127,7 +130,7 @@ Debian revision, so it compares >= the revision it rebuilds and a fix-floor chec
 
 Every bundle also carries its own build of php-defaults, and on focal of the eight libraries below,
 under the same `LOCAL_TAG`. So bundles of different branches carry, for example,
-`php-common 2:101~+ubuntu20.04.1~clarity2` and `libzstd1 1.4.8+dfsg-2+ubuntu20.04.1~clarity2` with
+`php-common 2:108~exp1+ubuntu20.04.1~clarity2` and `libzstd1 1.4.8+dfsg-2+ubuntu20.04.1~clarity2` with
 the same version but different bytes. php-common is arch `all`, so the arm64 and amd64 bundles do too.
 `host/install.sh` never installs the libraries, and installs php-common only when the host's is
 too old, so hosts are unaffected. Do not load several bundles into one apt repository.
@@ -137,8 +140,9 @@ too old, so hosts are unaffected. Do not load several bundles into one apt repos
   revision, so if the PPA ever publishes one for focal again, apt prefers it.
 - **resolute:** it sorts above sury's 8.1.34-8+0~20260703.81+ubuntu26.04~1.gbp86d822. packages.sury.org
   uses a different format, so it also sorts **above** sury's own 8.1.34-9
-  (8.1.34-9+0~20261021.82+ubuntu26.04~1.gbp4e430a). At equal pin priority, apt keeps ours until sury
-  publishes a later revision.
+  (8.1.34-9+0~20261021.82+ubuntu26.04~1.gbp4e430a), and above its newer format
+  (8.1.34-19+debsuryorg26.04.1+1). At equal pin priority, apt keeps ours until sury publishes a
+  later revision.
 
 ### Focal: the PPA's own libraries
 
@@ -256,7 +260,7 @@ exists but supports only `TYPE_AND` and `WIDTH_WIDE`: `TYPE_OR`, `TYPE_UNITS`, `
 
 | Step | Where | What it guarantees |
 |---|---|---|
-| `scripts/fetch.sh` | anywhere | downloads the pinned `.dsc` and tarballs from Launchpad into `src/<name>/<version>/` |
+| `scripts/fetch.sh` | anywhere | downloads the pinned `.dsc` and tarballs into `src/<name>/<version>/`: from Launchpad, or for a `+debsuryorg` pin from packages.sury.org through `scripts/sury.py`, which verifies `InRelease` with `gpgv` against `keys/debsuryorg-archive-key.asc` (fingerprint `SURY_ARCHIVE_KEY_FPR`) and every file against the signed index |
 | `scripts/build.sh` | ubuntu:<series>, target arch | the `.dsc` must verify with `gpgv` against `keys/ondrej-ppa-upload-key.asc` (Ondřej Surý's "Automated PPA Upload Key"), whose fingerprint must equal `UPLOAD_KEY_FPR`. `dpkg-source` checks every file against the signed checksums, then `dpkg-buildpackage` runs |
 | `scripts/test.sh` | a fresh ubuntu:<series> | installs the target's package set (`TEST_PACKAGES` and the branch's `PHP_EXTENSIONS`) from `dist/`, plus apache2 from the archive, then checks: the version and fix floor; that the changelog records the fix; for 8.2 and later, `PHP_VERSION`; the modules; `php-fpm<branch> -t`; a smoke script; mod_php serving a page; no telemetry; API parity |
 | `scripts/package.sh` | anywhere | one bundle per branch/series/arch: the `.debs`, `SHA256SUMS` and `BUILDINFO` (input checksums, commit, builder image), plus the bundle's `.sha256` |
@@ -297,6 +301,12 @@ Pushing a `v*` tag publishes the 14 bundles, their `.sha256` files and `install.
 Release, each bundle with a build provenance attestation. It never publishes the trial. It builds
 with `LOCAL_TAG=clarity2`, so its versions never collide with a private build of the same revision
 or with the `clarity1` release.
+
+A tag ending in `-rc<N>` (`v2026.12-sury-clarity2-rc1`) publishes a **pre-release** instead, never
+marked latest, for testing a release before it is final. Its packages are versioned
+`<LOCAL_TAG>~rc<N>`, such as `8.1.34-19+ubuntu26.04.1~clarity2~rc1`. `~` sorts before the end of
+the string, so they sort below the final release's (`~clarity2`) and never share its version: a
+host that installed the pre-release upgrades to the final release with `install.sh` as usual.
 
 `.gitlab-ci.yml` runs build, test and package for each target on GitLab's hosted arm64 runners,
 for one branch, `PHP_BRANCH` (8.1):
@@ -382,13 +392,16 @@ first:** the PPA has deleted its old focal packages, so there is nothing to down
 Treat the upload bucket as temporary: `aws/setup.sh` gives it a 60-day expiry. Keep the durable
 copy of each bundle you install, with its `.sha256`, somewhere permanent, such as a package
 registry. Builds are not byte-reproducible, so a later rebuild of the same version is different
-bytes. Also archive `src/`, every signed `.dsc` and tarball, because the PPA deletes old uploads.
-To rebuild without Launchpad, unpack that archive into `src/` and run `make build` without `fetch`.
+bytes. Also archive `src/`, every signed `.dsc` and tarball: packages.sury.org keeps only the
+current build of each source, so a `+debsuryorg` pin stops resolving at sury's next upload. Each
+GitHub Release carries them as `php-backports-sources_<tag>.tar`, with a `SHA256SUMS`. To rebuild
+without downloading, unpack that tar into `src/` and run the container step of `make build`
+(`scripts/build.sh`) without `fetch`; it still checks every `.dsc` against the upload key.
 
 ## Adding the next fix
 
-For each affected branch, bump `PHP_SOURCE_VERSION` in `branches/<branch>.env` to the PPA's new
-jammy upload, along with `FIX_FLOOR` (and `FIX_UPSTREAM` for 8.2 and later). Bump the same floor in
+For each affected branch, bump `PHP_SOURCE_VERSION` in `branches/<branch>.env` to packages.sury.org's
+new jammy build (`+debsuryorg22.04.1+1`), along with `FIX_FLOOR` (and `FIX_UPSTREAM` for 8.2 and later). Bump the same floor in
 `host/install.sh`'s table; `scripts/test.sh` fails if the two disagree. Then bump `LOCAL_TAG` and
 build, test, package and upload.
 
@@ -407,7 +420,8 @@ the new fingerprint is registered to the uploader's Launchpad account
 ## Licences
 
 This repository holds only build, test and install tooling, released under the MIT License (see
-[LICENSE](LICENSE)). The PHP sources and their Debian
-packaging are downloaded from Launchpad at build time. They are not included here, and they keep
-their own licences: the PHP License, and the packaging's own terms. `keys/` holds the PPA
-maintainer's public upload key.
+[LICENSE](LICENSE)). The PHP sources and their Debian packaging are downloaded from Launchpad or
+packages.sury.org at build time. They are not included here (each release attaches the exact
+sources its bundles were built from), and they keep their own licences: the PHP License, and the
+packaging's own terms. `keys/` holds the maintainer's public upload key and packages.sury.org's
+public archive signing key.
