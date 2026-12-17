@@ -2,12 +2,32 @@
 
 Security-patched PHP packages for **Ubuntu 20.04 (focal)**, which no supplier builds any more:
 every PHP branch that Ondřej Surý's PPA fixed, which is **7.4, 8.0, 8.1, 8.2, 8.3 and 8.4**, at the
-**2026-11-19 PHP security release**. Also PHP 8.1 for **Ubuntu 26.04 (resolute)**, plus 8.2 and 8.3 for 26.04 on arm64. Built and tested on arm64 (AWS Graviton) and
+**2026-12-17 PHP security release**. Also PHP 8.1 for **Ubuntu 26.04 (resolute)**, plus 8.2 and 8.3 for 26.04 on arm64. Built and tested on arm64 (AWS Graviton) and
 amd64. PHP 8.5 is built for focal as a trial only, and never released.
 
 ## Why it exists
 
-On **2026-11-19** PHP released 8.5.13, 8.4.28, 8.3.37 and 8.2.36, which fix 12 to 18 CVEs per branch.
+On **2026-12-17** PHP released 8.6.1, 8.5.14, 8.4.29, 8.3.38 and 8.2.37, security releases that fix
+15 CVEs in every branch (php.net rated the highest CRITICAL). Among them:
+- CVE-2026-151113 and CVE-2026-150630: mod_php (`apache2handler`) use-after-free during internal
+  redirects, and memory corruption after an included script is aborted; either can lead to code
+  execution. PHP-FPM and CGI are not affected;
+- CVE-2026-151070: `mysqli_real_escape_string()`, `PDO::quote()` and emulated prepares fail to
+  escape on a `gb18030` connection, which can lead to SQL injection;
+- CVE-2026-128988: `escapeshellcmd()` and `mail()`'s fifth argument fail to escape under a legacy
+  multibyte `LC_CTYPE` (GBK, Big5, ...), which can lead to command injection;
+- CVE-2026-150691: OPcache JIT memory corruption after a process is killed mid-compilation (JIT
+  enabled only);
+- CVE-2024-8928: temporary files of aborted CGI/FPM requests are left behind and can fill the disk.
+
+sury released the upstream versions as 8.2.37-1, 8.3.38-1, 8.4.29-1 and 8.5.14-1, and backported
+the 8.2.37 fixes to the end-of-life branches as 1:7.4.33-43, 1:8.0.30-37 and 8.1.34-20 (each built
+for every series on packages.sury.org the same day). 8.1's changelog names all 15 CVEs. 8.0's does
+not name CVE-2026-150739 (an unbounded loop in `DateTimeZone::getTransitions()`), and 7.4's names
+neither that nor CVE-2026-150691 (the JIT, which 7.4 does not have). Upstream's advisory for
+CVE-2026-150739 lists every version below 8.2.37, so treat 7.4 and 8.0 as still exposed to it.
+
+The release before, on **2026-11-19**, PHP released 8.5.13, 8.4.28, 8.3.37 and 8.2.36, which fix 12 to 18 CVEs per branch.
 Among them:
 - CVE-2026-129289: PHP-FPM request smuggling through an unread request body;
 - CVE-2026-129291: a PHP-FPM epoll use-after-free, which can lead to local privilege escalation;
@@ -74,23 +94,24 @@ Two variables select a build:
 - `TARGET` selects one of `targets/*.env`, which set the series, the libraries to rebuild first and
   the packages `scripts/test.sh` installs. It defaults to `focal`.
 
-| `PHP_BRANCH` | Build rebuilt (packages.sury.org jammy, `+debsuryorg22.04.1+1`) | The 2026-11-19 fixes | Fix floor | Targets |
+| `PHP_BRANCH` | Build rebuilt (packages.sury.org jammy, `+debsuryorg22.04.1+1`) | The 2026-12-17 fixes | Fix floor | Targets |
 |---|---|---|---|---|
-| 7.4 | 1:7.4.33-42 | the PPA's backport of 8.2.36 | 1:7.4.33-36 | focal |
-| 8.0 | 1:8.0.30-36 | the PPA's backport of 8.2.36 | 1:8.0.30-30 | focal |
-| 8.1 | 8.1.34-19 | the PPA's backport of 8.2.36 | 8.1.34-13 | focal, resolute |
-| 8.2 | 8.2.36-5 | upstream 8.2.36 | 8.2.36-1 | focal, resolute (arm64) |
-| 8.3 | 8.3.37-5 | upstream 8.3.37 | 8.3.37-1 | focal, resolute (arm64) |
-| 8.4 | 8.4.28-5 | upstream 8.4.28 | 8.4.28-1 | focal |
-| 8.5 | 8.5.13-5 | upstream 8.5.13 | 8.5.13-1 | focal, **trial only** |
+| 7.4 | 1:7.4.33-43 | sury's backport of 8.2.37 (13 of 15 CVEs) | 1:7.4.33-43 | focal |
+| 8.0 | 1:8.0.30-37 | sury's backport of 8.2.37 (14 of 15 CVEs) | 1:8.0.30-37 | focal |
+| 8.1 | 8.1.34-20 | sury's backport of 8.2.37 | 8.1.34-20 | focal, resolute |
+| 8.2 | 8.2.37-1 | upstream 8.2.37 | 8.2.37-1 | focal, resolute (arm64) |
+| 8.3 | 8.3.38-1 | upstream 8.3.38 | 8.3.38-1 | focal, resolute (arm64) |
+| 8.4 | 8.4.29-1 | upstream 8.4.29 | 8.4.29-1 | focal |
+| 8.5 | 8.5.14-1 | upstream 8.5.14 | 8.5.14-1 | focal, **trial only** |
 
-Every build also keeps the PHP2Shell fix of 2026-10-21 (CVE-2026-109618, CVE-2026-109619). For 7.4,
-8.0 and 8.1 that is the PPA's patch "Avoid state corruption via bailout"; for 8.2 and later it is the
-upstream release.
+Every build also keeps the fixes of the 2026-11-19 release and the PHP2Shell fix of 2026-10-21
+(CVE-2026-109618, CVE-2026-109619). For 7.4, 8.0 and 8.1 those are the PPA's and sury's backported
+patches; for 8.2 and later, the upstream releases.
 
-The fix floor is the first Debian version carrying the 2026-11-19 fixes. `scripts/test.sh` fails a
+The fix floor is the first Debian version carrying the 2026-12-17 fixes. `scripts/test.sh` fails a
 build below it, and `host/install.sh` refuses one. Every branch's changelog must also name five of
-the 2026-11-19 CVEs (129289, 129291, 129496, 126714, 115560) and the PHP2Shell pair. For 8.2 and
+the 2026-12-17 CVEs (151113, 150630, 151070, 128988 and CVE-2024-8928), five of the 2026-11-19
+CVEs (129289, 129291, 129496, 126714, 115560) and the PHP2Shell pair. For 8.2 and
 later, the test also checks that `PHP_VERSION` reaches the upstream release.
 
 | `TARGET` | Series | For | Tested package set |
@@ -108,7 +129,7 @@ go in `TARGET_BRANCHES` in `targets/resolute.env` and the CI matrix.
 
 | Source | Version taken (jammy) | Built as (focal / resolute) | Why |
 |---|---|---|---|
-| php&lt;branch&gt; | see the table above | e.g. 8.1.34-19+ubuntu20.04.1~&lt;LOCAL_TAG&gt; / 8.1.34-19+ubuntu26.04.1~&lt;LOCAL_TAG&gt; | carries the fixes |
+| php&lt;branch&gt; | see the table above | e.g. 8.1.34-20+ubuntu20.04.1~&lt;LOCAL_TAG&gt; / 8.1.34-20+ubuntu26.04.1~&lt;LOCAL_TAG&gt; | carries the fixes |
 | php-defaults | 108+debsuryorg22.04.1+1 | 2:108+ubuntu20.04.1~&lt;LOCAL_TAG&gt; / 2:108+ubuntu26.04.1~&lt;LOCAL_TAG&gt; | provides `php-common`, which every branch needs at a version focal and resolute do not have |
 
 php-defaults is needed on both targets:
@@ -131,7 +152,7 @@ switches on the version-check telemetry; see [No phone-home](#no-phone-home).
 The version is always `<revision>+ubuntu<version>.1~<LOCAL_TAG>`, with no `~` straight after the
 Debian revision, so it compares >= the revision it rebuilds and a fix-floor check passes. An epoch
 (`1:` for 7.4 and 8.0) is kept. Bump `LOCAL_TAG` for every new build; the release workflow uses
-`clarity2`.
+`clarity3` (since the 2026-12-17 release; `clarity2` before).
 
 Every bundle also carries its own build of php-defaults, and on focal of the eight libraries below,
 under the same `LOCAL_TAG`. So bundles of different branches carry, for example,
@@ -304,13 +325,13 @@ make upload APPLY=1 && make presign
 
 Pushing a `v*` tag publishes the 14 bundles, their `.sha256` files and `install.sh` as a GitHub
 Release, each bundle with a build provenance attestation. It never publishes the trial. It builds
-with `LOCAL_TAG=clarity2`, so its versions never collide with a private build of the same revision
-or with the `clarity1` release.
+with `LOCAL_TAG=clarity3`, so its versions never collide with a private build of the same revision
+or with the `clarity1` and `clarity2` releases.
 
-A tag ending in `-rc<N>` (`v2026.12-sury-clarity2-rc1`) publishes a **pre-release** instead, never
+A tag ending in `-rc<N>` (`v2026.12-security-clarity3-rc1`) publishes a **pre-release** instead, never
 marked latest, for testing a release before it is final. Its packages are versioned
-`<LOCAL_TAG>~rc<N>`, such as `8.1.34-19+ubuntu26.04.1~clarity2~rc1`. `~` sorts before the end of
-the string, so they sort below the final release's (`~clarity2`) and never share its version: a
+`<LOCAL_TAG>~rc<N>`, such as `8.1.34-20+ubuntu26.04.1~clarity3~rc1`. `~` sorts before the end of
+the string, so they sort below the final release's (`~clarity3`) and never share its version: a
 host that installed the pre-release upgrades to the final release with `install.sh` as usual.
 
 `.gitlab-ci.yml` runs build, test and package for each target on GitLab's hosted arm64 runners,

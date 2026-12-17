@@ -43,6 +43,15 @@ for cve in CVE-2026-129289 CVE-2026-129291 CVE-2026-129496 CVE-2026-126714 CVE-2
   check "changelog records $cve (2026-11-19)" \
         "[ \"\$(zcat /usr/share/doc/$P-common/changelog.Debian.gz | grep -c '$cve')\" -gt 0 ]"
 done
+# The 2026-12-17 security release: upstream 8.2.37, 8.3.38, 8.4.29 and 8.5.14, and sury's backports
+# of 8.2.37 to 7.4, 8.0 and 8.1. Five of its CVEs that every branch's changelog names: the two
+# mod_php memory-safety bugs, the gb18030 escaping SQL injection, the shell-escaping command
+# injection and the FPM/CGI temp-file disk exhaustion. (7.4's changelog does not name
+# CVE-2026-150739 or -150691, nor 8.0's -150739, so those cannot be required of every branch.)
+for cve in CVE-2026-151113 CVE-2026-150630 CVE-2026-151070 CVE-2026-128988 CVE-2024-8928; do
+  check "changelog records $cve (2026-12-17)" \
+        "[ \"\$(zcat /usr/share/doc/$P-common/changelog.Debian.gz | grep -c '$cve')\" -gt 0 ]"
+done
 check "fix floor: $P-common $pkg_version >= $FIX_FLOOR" "dpkg --compare-versions '$pkg_version' ge '$FIX_FLOOR'"
 if [ -n "$FIX_UPSTREAM" ]; then
   check "fixed upstream: PHP $php_version >= $FIX_UPSTREAM" \
