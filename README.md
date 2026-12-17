@@ -109,13 +109,18 @@ go in `TARGET_BRANCHES` in `targets/resolute.env` and the CI matrix.
 | Source | Version taken (jammy) | Built as (focal / resolute) | Why |
 |---|---|---|---|
 | php&lt;branch&gt; | see the table above | e.g. 8.1.34-19+ubuntu20.04.1~&lt;LOCAL_TAG&gt; / 8.1.34-19+ubuntu26.04.1~&lt;LOCAL_TAG&gt; | carries the fixes |
-| php-defaults | 108~exp1+debsuryorg22.04.1+1 | 2:108~exp1+ubuntu20.04.1~&lt;LOCAL_TAG&gt; / 2:108~exp1+ubuntu26.04.1~&lt;LOCAL_TAG&gt; | provides `php-common`, which every branch needs at a version focal and resolute do not have |
+| php-defaults | 108+debsuryorg22.04.1+1 | 2:108+ubuntu20.04.1~&lt;LOCAL_TAG&gt; / 2:108+ubuntu26.04.1~&lt;LOCAL_TAG&gt; | provides `php-common`, which every branch needs at a version focal and resolute do not have |
 
 php-defaults is needed on both targets:
 - Every branch's current packages need `php-common` >= 2:103~ (the PPA's last uploads needed
   >= 1:81~, and 8.4 and 8.5 >= 2:95~). Focal's own is 1:75. The frozen PPA's php-defaults stops at
-  101; 108~exp1 is the only one packages.sury.org serves. It makes PHP 8.6 the default, which
-  changes only the metapackages (`php`, `php-fpm`, ...), which `host/install.sh` never installs.
+  101, and packages.sury.org serves only its current one: 108 since 2026-12-15. It makes PHP 8.6
+  the default, which changes only the metapackages (`php`, `php-fpm`, ...), which
+  `host/install.sh` never installs.
+- 108 replaced 108~exp1, which `v2026.12-sury-clarity2` was built from (that release's sources tar
+  keeps it). For `php-common` the only difference is `php-fpm-socket-helper`: it now removes the
+  `php-fpm.sock` alternative when php-fpm stops even if the socket is already gone. Our build of
+  2:108 sorts above 2:108~exp1 and above sury's own 2:108+debsuryorg build.
 - Resolute's own, 2:99ubuntu1, is new enough but declares `Breaks: php8.1-common`, so the two cannot
   be installed together.
 
@@ -130,7 +135,7 @@ Debian revision, so it compares >= the revision it rebuilds and a fix-floor chec
 
 Every bundle also carries its own build of php-defaults, and on focal of the eight libraries below,
 under the same `LOCAL_TAG`. So bundles of different branches carry, for example,
-`php-common 2:108~exp1+ubuntu20.04.1~clarity2` and `libzstd1 1.4.8+dfsg-2+ubuntu20.04.1~clarity2` with
+`php-common 2:108~exp1+ubuntu20.04.1~clarity2` (in `v2026.12-sury-clarity2`) and `libzstd1 1.4.8+dfsg-2+ubuntu20.04.1~clarity2` with
 the same version but different bytes. php-common is arch `all`, so the arm64 and amd64 bundles do too.
 `host/install.sh` never installs the libraries, and installs php-common only when the host's is
 too old, so hosts are unaffected. Do not load several bundles into one apt repository.
