@@ -63,13 +63,13 @@ PHP=${common%%-common_*}; BRANCH=${PHP#php}
 # Kept here, not read from the bundle, so that a bundle cannot vouch for itself. Equal to FIX_FLOOR
 # in the repository's branches/<branch>.env; scripts/test.sh checks that they agree.
 case "$BRANCH" in
-  7.4) FLOOR=1:7.4.33-36 ;;
-  8.0) FLOOR=1:8.0.30-30 ;;
-  8.1) FLOOR=8.1.34-13 ;;
-  8.2) FLOOR=8.2.36-1 ;;
-  8.3) FLOOR=8.3.37-1 ;;
-  8.4) FLOOR=8.4.28-1 ;;
-  8.5) FLOOR=8.5.13-1 ;;
+  7.4) FLOOR=1:7.4.33-43 ;;
+  8.0) FLOOR=1:8.0.30-37 ;;
+  8.1) FLOOR=8.1.34-20 ;;
+  8.2) FLOOR=8.2.37-1 ;;
+  8.3) FLOOR=8.3.38-1 ;;
+  8.4) FLOOR=8.4.29-1 ;;
+  8.5) FLOOR=8.5.14-1 ;;
   *) echo "!! no fix floor known for $PHP"; exit 2 ;;
 esac
 new=$(dpkg-deb -f "debs/$common" Version)
