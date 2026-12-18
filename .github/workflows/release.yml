@@ -22,10 +22,11 @@ env:
   # Distinct from the default (backport1) so these builds never share a version string with a
   # private build of the same revision. Bump it for every rebuild of the same revision:
   # clarity2 rebuilt 8.1.34-9 for focal against its final PPA build's libraries, so its binaries
-  # differ from clarity1's.
-  LOCAL_TAG: clarity2
-  # A tag ending in -rc<N> (v2026.12-sury-clarity2-rc1) publishes a GitHub pre-release. Its packages
-  # are versioned <LOCAL_TAG>~rc<N> (8.1.34-19+ubuntu26.04.1~clarity2~rc1): `~` sorts below the end of
+  # differ from clarity1's. clarity3 (the 2026-12-17 release) rebuilds the focal libraries and
+  # php-defaults at the same revisions as clarity2 did, so it needs its own tag too.
+  LOCAL_TAG: clarity3
+  # A tag ending in -rc<N> (v2026.12-security-clarity3-rc1) publishes a GitHub pre-release. Its packages
+  # are versioned <LOCAL_TAG>~rc<N> (8.1.34-20+ubuntu26.04.1~clarity3~rc1): `~` sorts below the end of
   # the string, so they never share a version with the final release's and sort below it, and apt
   # upgrades a host from the pre-release to the final release.
   MAINTAINER: Clarity Technologies <sales@claritytech.io>
@@ -209,7 +210,7 @@ jobs:
               echo "**Pre-release, for testing before the final release.** Its packages are versioned \`~$LOCAL_TAG~${TAG##*-}\` and sort below the final release's, so a host that installs this one upgrades to the final release with \`install.sh\` as usual."
               echo
             fi
-            echo "Rebuilds of Ondřej Surý's signed sources (packages.sury.org; \`ppa:ondrej/php\` until it froze on 2026-11-20), unchanged, with the fixes of the 2026-11-19 PHP security release (8.2.36, 8.3.37, 8.4.28, 8.5.13; backported to 7.4, 8.0 and 8.1) and the earlier PHP2Shell fix: PHP 7.4, 8.0, 8.1, 8.2, 8.3 and 8.4 for Ubuntu 20.04 (focal), and PHP 8.1 for 26.04 (resolute), on arm64 and amd64, plus PHP 8.2 and 8.3 for 26.04 on arm64. Read the README before installing, and snapshot each production node first."
+            echo "Rebuilds of Ondřej Surý's signed sources (packages.sury.org; \`ppa:ondrej/php\` until it froze on 2026-11-20), unchanged, with the fixes of the 2026-12-17 PHP security release (8.2.37, 8.3.38, 8.4.29, 8.5.14; backported to 7.4, 8.0 and 8.1: mod_php use-after-free and memory corruption, gb18030 escaping SQL injection, shell-escaping command injection, JIT memory corruption, temp files that can fill the disk, and more), of the 2026-11-19 release and of the earlier PHP2Shell fix: PHP 7.4, 8.0, 8.1, 8.2, 8.3 and 8.4 for Ubuntu 20.04 (focal), and PHP 8.1 for 26.04 (resolute), on arm64 and amd64, plus PHP 8.2 and 8.3 for 26.04 on arm64. Read the README before installing, and snapshot each production node first."
             echo
             echo "| Bundle | sha256 |"
             echo "|---|---|"
