@@ -1,0 +1,52 @@
+# Look once a day for builds on packages.sury.org newer than the pins, and report them in an issue
+# labelled `sury-watch` (scripts/sury_watch.py; README "Watching packages.sury.org"). It changes no
+# pin and builds nothing.
+#
+# A failed run means the watch cannot see sury.org properly, not that a build is waiting. GitHub
+# emails the person who last changed the cron line below.
+#
+# GitHub disables scheduled workflows in a public repository after 60 days without repository
+# activity. Turn it back on with: gh workflow enable watch.yml
+name: Watch packages.sury.org
+
+on:
+  schedule:
+    # 14:37 UTC (20:07 IST). Off the hour, when GitHub's queue is busiest and may drop runs.
+    - cron: '37 14 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+# One run at a time, so two cannot open the same issue.
+concurrency:
+  group: sury-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    # Not in forks.
+    if: github.repository == 'clarity-tech/php-focal-backports'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Self-test
+        run: bash scripts/selftest.sh
+
+      - name: Compare the pins with packages.sury.org
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          WATCH_ASSIGNEE: msonowal
+        run: |
+          # A run started by hand on another branch only prints what it would report.
+          if [ "$GITHUB_REF_NAME" = main ]; then
+            python3 -I scripts/sury_watch.py --apply
+          else
+            python3 -I scripts/sury_watch.py
+          fi

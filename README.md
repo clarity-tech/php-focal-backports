@@ -337,6 +337,34 @@ marked latest, for testing a release before it is final. Its packages are versio
 the string, so they sort below the final release's (`~clarity3`) and never share its version: a
 host that installed the pre-release upgrades to the final release with `install.sh` as usual.
 
+`.github/workflows/watch.yml` is the daily check described next.
+
+### Watching packages.sury.org
+
+Every day at 14:37 UTC, `scripts/sury_watch.py` compares every pin (`branches/*.env`, and
+php-defaults in `config.env`) with the newest build on packages.sury.org. It verifies the signed
+index as `fetch.sh` does. If anything is newer, it opens one issue labelled `sury-watch`, listing the
+versions, the changelog entries since each pin, and the CVE and GHSA ids they name. If they name any,
+the title starts with "Security" and the issue is also labelled `security`.
+
+- **It only reports.** It changes no pin, builds nothing and releases nothing.
+- **Close the issue if no release is needed.** Those builds are not reported again; the next ones are.
+  If more builds appear while the issue is open, it gets a comment and a new description. Once
+  every pin is the newest build, the watch closes it.
+- **"No CVE named" is not proof.** A fix can be listed without its id. Read the changelog.
+- **A failed run means the watch cannot be trusted**, not that a build is waiting: the index is
+  unreachable, unverifiable or older than 14 days, a source is missing, or jammy lags the other
+  series. GitHub emails whoever last changed the cron line in `watch.yml`.
+- **It can stop silently.** GitHub disables scheduled workflows in a public repository after 60 days
+  without repository activity. `gh workflow enable watch.yml` turns it back on.
+
+```bash
+python3 -I scripts/sury_watch.py    # dry run: prints the issue it would open (needs gpgv)
+bash scripts/selftest.sh            # offline checks of the watch, the version helpers and the fix floors
+```
+
+### GitLab CI
+
 `.gitlab-ci.yml` runs build, test and package for each target on GitLab's hosted arm64 runners,
 for one branch, `PHP_BRANCH` (8.1):
 - builds on `$BUILD_RUNNER_TAG` (default `saas-linux-medium-arm64`, 4 vCPU / 16 GB);
@@ -429,10 +457,23 @@ without downloading, unpack that tar into `src/` and run the container step of `
 
 ## Adding the next fix
 
-For each affected branch, bump `PHP_SOURCE_VERSION` in `branches/<branch>.env` to packages.sury.org's
-new jammy build (`+debsuryorg22.04.1+1`), along with `FIX_FLOOR` (and `FIX_UPSTREAM` for 8.2 and later). Bump the same floor in
-`host/install.sh`'s table; `scripts/test.sh` fails if the two disagree. Then bump `LOCAL_TAG` and
-build, test, package and upload.
+The [daily watch](#watching-packagessuryorg) reports new builds. For each affected branch, bump
+`PHP_SOURCE_VERSION` in `branches/<branch>.env` to packages.sury.org's new jammy build
+(`+debsuryorg22.04.1+1`), and php-defaults in `config.env` if it has moved too: sury.org serves only
+the newest of each. If the build carries a security fix, also raise `FIX_FLOOR` (and `FIX_UPSTREAM`
+for 8.2 and later), and the same floor in `host/install.sh`'s table; `scripts/selftest.sh` and
+`scripts/test.sh` fail if the two disagree. Leave the floor alone for a build without one. Then bump
+`LOCAL_TAG` and build, test, package and upload.
+
+**The next bump changes behaviour, so say so in its release notes.** These bundles stay on the
+2026-12-17 builds because sury's builds of 2026-12-27 (`-44`, `-38`, `-21`, and `-2` for 8.2 and
+later) name no CVE. Expect any later build to carry their changes:
+- **8.2 and later use the system's timezone when `date.timezone` is not set.** Until then they used
+  UTC. A host that is not on UTC and relies on that default must set `date.timezone = UTC` first.
+- `systemctl reload php<branch>-fpm` tests the configuration first, so a mistake fails the reload
+  instead of stopping FPM.
+- php-defaults 109: when Apache runs the prefork MPM and has no working PHP module enabled,
+  installing `php-common` enables an installed mod_php, unless an administrator disabled it.
 
 If the uploads start being signed by a different key, the build fails at the signature check.
 Replace `keys/ondrej-ppa-upload-key.asc` and `UPLOAD_KEY_FPR` together, and only after confirming
