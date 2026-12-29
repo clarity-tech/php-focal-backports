@@ -22,10 +22,13 @@ On **2026-12-17** PHP released 8.6.1, 8.5.14, 8.4.29, 8.3.38 and 8.2.37, securit
 
 sury released the upstream versions as 8.2.37-1, 8.3.38-1, 8.4.29-1 and 8.5.14-1, and backported
 the 8.2.37 fixes to the end-of-life branches as 1:7.4.33-43, 1:8.0.30-37 and 8.1.34-20 (each built
-for every series on packages.sury.org the same day). 8.1's changelog names all 15 CVEs. 8.0's does
-not name CVE-2026-150739 (an unbounded loop in `DateTimeZone::getTransitions()`), and 7.4's names
-neither that nor CVE-2026-150691 (the JIT, which 7.4 does not have). Upstream's advisory for
-CVE-2026-150739 lists every version below 8.2.37, so treat 7.4 and 8.0 as still exposed to it.
+for every series on packages.sury.org the same day). 8.1's changelog names all 15 CVEs. 8.0's names
+14 and 7.4's 13, because the others are in code those branches do not have:
+- CVE-2026-150739, an unbounded loop in `DateTimeZone::getTransitions()`. Upstream's advisory
+  ([GHSA-2cjx-4p9f-p5vq](https://github.com/php/php-src/security/advisories/GHSA-2cjx-4p9f-p5vq))
+  gives its range as every version below 8.2.37, but its text says the loop was added in 8.1.0, and
+  neither the 7.4 nor the 8.0 source has it. (An earlier version of this README called both exposed.)
+- CVE-2026-150691, the JIT, which 7.4 does not have.
 
 The release before, on **2026-11-19**, PHP released 8.5.13, 8.4.28, 8.3.37 and 8.2.36, which fix 12 to 18 CVEs per branch.
 Among them:
@@ -96,8 +99,8 @@ Two variables select a build:
 
 | `PHP_BRANCH` | Build rebuilt (packages.sury.org jammy, `+debsuryorg22.04.1+1`) | The 2026-12-17 fixes | Fix floor | Targets |
 |---|---|---|---|---|
-| 7.4 | 1:7.4.33-43 | sury's backport of 8.2.37 (13 of 15 CVEs) | 1:7.4.33-43 | focal |
-| 8.0 | 1:8.0.30-37 | sury's backport of 8.2.37 (14 of 15 CVEs) | 1:8.0.30-37 | focal |
+| 7.4 | 1:7.4.33-43 | sury's backport of 8.2.37 (13 of 15 CVEs; the other two do not affect 7.4) | 1:7.4.33-43 | focal |
+| 8.0 | 1:8.0.30-37 | sury's backport of 8.2.37 (14 of 15 CVEs; the other does not affect 8.0) | 1:8.0.30-37 | focal |
 | 8.1 | 8.1.34-20 | sury's backport of 8.2.37 | 8.1.34-20 | focal, resolute |
 | 8.2 | 8.2.37-1 | upstream 8.2.37 | 8.2.37-1 | focal, resolute (arm64) |
 | 8.3 | 8.3.38-1 | upstream 8.3.38 | 8.3.38-1 | focal, resolute (arm64) |
@@ -323,7 +326,7 @@ make upload APPLY=1 && make presign
 - **trial:** focal x 8.5 on both architectures. It is allowed to fail, and its bundles are kept as
   run artifacts only.
 
-Pushing a `v*` tag publishes the 14 bundles, their `.sha256` files and `install.sh` as a GitHub
+Pushing a `v*` tag publishes the 16 bundles, their `.sha256` files and `install.sh` as a GitHub
 Release, each bundle with a build provenance attestation. It never publishes the trial. It builds
 with `LOCAL_TAG=clarity3`, so its versions never collide with a private build of the same revision
 or with the `clarity1` and `clarity2` releases.
@@ -333,6 +336,34 @@ marked latest, for testing a release before it is final. Its packages are versio
 `<LOCAL_TAG>~rc<N>`, such as `8.1.34-20+ubuntu26.04.1~clarity3~rc1`. `~` sorts before the end of
 the string, so they sort below the final release's (`~clarity3`) and never share its version: a
 host that installed the pre-release upgrades to the final release with `install.sh` as usual.
+
+`.github/workflows/watch.yml` is the daily check described next.
+
+### Watching packages.sury.org
+
+Every day at 14:37 UTC, `scripts/sury_watch.py` compares every pin (`branches/*.env`, and
+php-defaults in `config.env`) with the newest build on packages.sury.org. It verifies the signed
+index as `fetch.sh` does. If anything is newer, it opens one issue labelled `sury-watch`, listing the
+versions, the changelog entries since each pin, and the CVE and GHSA ids they name. If they name any,
+the title starts with "Security" and the issue is also labelled `security`.
+
+- **It only reports.** It changes no pin, builds nothing and releases nothing.
+- **Close the issue if no release is needed.** Those builds are not reported again; the next ones are.
+  If more builds appear while the issue is open, it gets a comment and a new description. Once
+  every pin is the newest build, the watch closes it.
+- **"No CVE named" is not proof.** A fix can be listed without its id. Read the changelog.
+- **A failed run means the watch cannot be trusted**, not that a build is waiting: the index is
+  unreachable, unverifiable or older than 14 days, a source is missing, or jammy lags the other
+  series. GitHub emails whoever last changed the cron line in `watch.yml`.
+- **It can stop silently.** GitHub disables scheduled workflows in a public repository after 60 days
+  without repository activity. `gh workflow enable watch.yml` turns it back on.
+
+```bash
+python3 -I scripts/sury_watch.py    # dry run: prints the issue it would open (needs gpgv)
+bash scripts/selftest.sh            # offline checks of the watch, the version helpers and the fix floors
+```
+
+### GitLab CI
 
 `.gitlab-ci.yml` runs build, test and package for each target on GitLab's hosted arm64 runners,
 for one branch, `PHP_BRANCH` (8.1):
@@ -390,10 +421,10 @@ It refuses to install unless all of these hold:
 - apt's dry run removes nothing and changes nothing but those packages, plus `php-common` if the
   host's is older than the new packages need.
 
-One exception: if `php<branch>-dev` is installed, the installer **removes** it instead of upgrading
-it. It holds only build headers, and a copy force-installed from another distribution can leave
-apt unable to resolve anything. If you build PECL extensions, reinstall it from the bundle
-afterwards (with `libpcre2-dev`).
+`php<branch>-dev` is upgraded with the rest. One exception: a **Debian** build of it (a version
+naming `debian<N>` or `~deb<N>u`), force-installed from another distribution, is **removed** instead,
+because its dependencies leave apt unable to resolve anything. It holds only build headers. If you
+build PECL extensions, reinstall it from the bundle afterwards (with `libpcre2-dev`).
 
 Modified config files are kept, so pool and `php.ini` edits survive, including a temporary stopgap.
 Separately built extensions (mongodb, redis, igbinary, msgpack, opentelemetry) are not touched: they
@@ -426,10 +457,23 @@ without downloading, unpack that tar into `src/` and run the container step of `
 
 ## Adding the next fix
 
-For each affected branch, bump `PHP_SOURCE_VERSION` in `branches/<branch>.env` to packages.sury.org's
-new jammy build (`+debsuryorg22.04.1+1`), along with `FIX_FLOOR` (and `FIX_UPSTREAM` for 8.2 and later). Bump the same floor in
-`host/install.sh`'s table; `scripts/test.sh` fails if the two disagree. Then bump `LOCAL_TAG` and
-build, test, package and upload.
+The [daily watch](#watching-packagessuryorg) reports new builds. For each affected branch, bump
+`PHP_SOURCE_VERSION` in `branches/<branch>.env` to packages.sury.org's new jammy build
+(`+debsuryorg22.04.1+1`), and php-defaults in `config.env` if it has moved too: sury.org serves only
+the newest of each. If the build carries a security fix, also raise `FIX_FLOOR` (and `FIX_UPSTREAM`
+for 8.2 and later), and the same floor in `host/install.sh`'s table; `scripts/selftest.sh` and
+`scripts/test.sh` fail if the two disagree. Leave the floor alone for a build without one. Then bump
+`LOCAL_TAG` and build, test, package and upload.
+
+**The next bump changes behaviour, so say so in its release notes.** These bundles stay on the
+2026-12-17 builds because sury's builds of 2026-12-27 (`-44`, `-38`, `-21`, and `-2` for 8.2 and
+later) name no CVE. Expect any later build to carry their changes:
+- **8.2 and later use the system's timezone when `date.timezone` is not set.** Until then they used
+  UTC. A host that is not on UTC and relies on that default must set `date.timezone = UTC` first.
+- `systemctl reload php<branch>-fpm` tests the configuration first, so a mistake fails the reload
+  instead of stopping FPM.
+- php-defaults 109: when Apache runs the prefork MPM and has no working PHP module enabled,
+  installing `php-common` enables an installed mod_php, unless an administrator disabled it.
 
 If the uploads start being signed by a different key, the build fails at the signature check.
 Replace `keys/ondrej-ppa-upload-key.asc` and `UPLOAD_KEY_FPR` together, and only after confirming

@@ -40,7 +40,8 @@ variables:
   timeout: 3h
   tags: ["$BUILD_RUNNER_TAG"]
   before_script:
-    - apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl python3 >/dev/null
+    # gpgv: scripts/sury.py verifies packages.sury.org's InRelease with it.
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl gpgv python3 >/dev/null
   script:
     - bash scripts/fetch.sh
     - bash scripts/build.sh
