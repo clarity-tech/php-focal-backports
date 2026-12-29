@@ -22,10 +22,13 @@ On **2026-12-17** PHP released 8.6.1, 8.5.14, 8.4.29, 8.3.38 and 8.2.37, securit
 
 sury released the upstream versions as 8.2.37-1, 8.3.38-1, 8.4.29-1 and 8.5.14-1, and backported
 the 8.2.37 fixes to the end-of-life branches as 1:7.4.33-43, 1:8.0.30-37 and 8.1.34-20 (each built
-for every series on packages.sury.org the same day). 8.1's changelog names all 15 CVEs. 8.0's does
-not name CVE-2026-150739 (an unbounded loop in `DateTimeZone::getTransitions()`), and 7.4's names
-neither that nor CVE-2026-150691 (the JIT, which 7.4 does not have). Upstream's advisory for
-CVE-2026-150739 lists every version below 8.2.37, so treat 7.4 and 8.0 as still exposed to it.
+for every series on packages.sury.org the same day). 8.1's changelog names all 15 CVEs. 8.0's names
+14 and 7.4's 13, because the others are in code those branches do not have:
+- CVE-2026-150739, an unbounded loop in `DateTimeZone::getTransitions()`. Upstream's advisory
+  ([GHSA-2cjx-4p9f-p5vq](https://github.com/php/php-src/security/advisories/GHSA-2cjx-4p9f-p5vq))
+  gives its range as every version below 8.2.37, but its text says the loop was added in 8.1.0, and
+  neither the 7.4 nor the 8.0 source has it. (An earlier version of this README called both exposed.)
+- CVE-2026-150691, the JIT, which 7.4 does not have.
 
 The release before, on **2026-11-19**, PHP released 8.5.13, 8.4.28, 8.3.37 and 8.2.36, which fix 12 to 18 CVEs per branch.
 Among them:
@@ -96,8 +99,8 @@ Two variables select a build:
 
 | `PHP_BRANCH` | Build rebuilt (packages.sury.org jammy, `+debsuryorg22.04.1+1`) | The 2026-12-17 fixes | Fix floor | Targets |
 |---|---|---|---|---|
-| 7.4 | 1:7.4.33-43 | sury's backport of 8.2.37 (13 of 15 CVEs) | 1:7.4.33-43 | focal |
-| 8.0 | 1:8.0.30-37 | sury's backport of 8.2.37 (14 of 15 CVEs) | 1:8.0.30-37 | focal |
+| 7.4 | 1:7.4.33-43 | sury's backport of 8.2.37 (13 of 15 CVEs; the other two do not affect 7.4) | 1:7.4.33-43 | focal |
+| 8.0 | 1:8.0.30-37 | sury's backport of 8.2.37 (14 of 15 CVEs; the other does not affect 8.0) | 1:8.0.30-37 | focal |
 | 8.1 | 8.1.34-20 | sury's backport of 8.2.37 | 8.1.34-20 | focal, resolute |
 | 8.2 | 8.2.37-1 | upstream 8.2.37 | 8.2.37-1 | focal, resolute (arm64) |
 | 8.3 | 8.3.38-1 | upstream 8.3.38 | 8.3.38-1 | focal, resolute (arm64) |
@@ -323,7 +326,7 @@ make upload APPLY=1 && make presign
 - **trial:** focal x 8.5 on both architectures. It is allowed to fail, and its bundles are kept as
   run artifacts only.
 
-Pushing a `v*` tag publishes the 14 bundles, their `.sha256` files and `install.sh` as a GitHub
+Pushing a `v*` tag publishes the 16 bundles, their `.sha256` files and `install.sh` as a GitHub
 Release, each bundle with a build provenance attestation. It never publishes the trial. It builds
 with `LOCAL_TAG=clarity3`, so its versions never collide with a private build of the same revision
 or with the `clarity1` and `clarity2` releases.
@@ -390,10 +393,10 @@ It refuses to install unless all of these hold:
 - apt's dry run removes nothing and changes nothing but those packages, plus `php-common` if the
   host's is older than the new packages need.
 
-One exception: if `php<branch>-dev` is installed, the installer **removes** it instead of upgrading
-it. It holds only build headers, and a copy force-installed from another distribution can leave
-apt unable to resolve anything. If you build PECL extensions, reinstall it from the bundle
-afterwards (with `libpcre2-dev`).
+`php<branch>-dev` is upgraded with the rest. One exception: a **Debian** build of it (a version
+naming `debian<N>` or `~deb<N>u`), force-installed from another distribution, is **removed** instead,
+because its dependencies leave apt unable to resolve anything. It holds only build headers. If you
+build PECL extensions, reinstall it from the bundle afterwards (with `libpcre2-dev`).
 
 Modified config files are kept, so pool and `php.ini` edits survive, including a temporary stopgap.
 Separately built extensions (mongodb, redis, igbinary, msgpack, opentelemetry) are not touched: they

@@ -58,8 +58,8 @@ host_series=$(. /etc/os-release; echo "${VERSION_CODENAME:-}")
 common=$(cd debs && for f in php[0-9]*.[0-9]*-common_*.deb; do [ -e "$f" ] && echo "$f"; done)
 [ "$(echo "$common" | grep -c .)" = 1 ] || { echo "!! expected one php<X.Y>-common package in the bundle, found: ${common:-none}"; exit 2; }
 PHP=${common%%-common_*}; BRANCH=${PHP#php}
-# The first version of each branch that carries the 2026-11-19 PHP security release (and with it the
-# earlier PHP2Shell fix, CVE-2026-109618 and CVE-2026-109619).
+# The first version of each branch that carries the 2026-12-17 PHP security release (and with it the
+# 2026-11-19 release and the PHP2Shell fix, CVE-2026-109618 and CVE-2026-109619).
 # Kept here, not read from the bundle, so that a bundle cannot vouch for itself. Equal to FIX_FLOOR
 # in the repository's branches/<branch>.env; scripts/test.sh checks that they agree.
 case "$BRANCH" in
